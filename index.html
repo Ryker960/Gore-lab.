@@ -25,7 +25,7 @@ button:active{background:#28617c}
 </div>
 <div id="help" class="panel">
 <b>DESKTOP:</b> WASD move · mouse look · click and drag body parts<br>
-<b>VR:</b> Enter VR, squeeze grip near a body part to grab/pull. Push against the floor or walls with your hands to move.<br>
+<b>VR:</b> Enter VR, hold grip near a body part to grab/pull. For Gorilla-style locomotion, plant either controller against the floor or a wall and push your hand backward; alternate hands to build speed.<br>
 <b>NOTE:</b> Stylized anatomy sandbox. Multiplayer room-code connection is a basic experimental foundation.
 </div>
 <div id="cross"></div>
@@ -74,44 +74,56 @@ function playSfx(kind){
 }
 document.getElementById('soundOn').addEventListener('change',e=>soundEnabled=e.target.checked);
 document.getElementById('volume').addEventListener('input',e=>soundVolume=Number(e.target.value)/100);
-function sphere(parent,name,pos,scale,material,detach=true){const o=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),material);o.name=name;o.position.set(...pos);o.scale.set(...scale);o.castShadow=true;o.userData={part:true,detached:false,velocity:new THREE.Vector3(),home:new THREE.Vector3(...pos),homeParent:parent,detach};parent.add(o);parts.push(o);return o}
+function sphere(parent,name,pos,scale,material,detach=true){const o=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),material);o.name=name;o.position.set(...pos);o.scale.set(...scale);o.castShadow=true;o.userData={part:true,detached:false,velocity:new THREE.Vector3(),home:new THREE.Vector3(...pos),homeScale:new THREE.Vector3(...scale),homeParent:parent,detach};parent.add(o);parts.push(o);return o}
 function boneBar(parent,a,b,r=.055){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),bone);m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());m.castShadow=true;parent.add(m);return m}
 const dummy=new THREE.Group();dummy.position.set(0,0,-2);scene.add(dummy);
 function buildDummy(){
  parts.length=0; while(dummy.children.length)dummy.remove(dummy.children[0]);
- const fur=mat(0x7b8790),skin=mat(0x9c7770),joint=mat(0x4b5862);
- sphere(dummy,'Head',[0,2.05,0],[.38,.38,.34],fur);
- sphere(dummy,'Face',[0,1.98,-.29],[.25,.19,.09],skin,false);
- sphere(dummy,'Torso',[0,1.25,0],[.48,.68,.3],fur);
- sphere(dummy,'Pelvis',[0,.68,0],[.38,.25,.27],fur);
- sphere(dummy,'Left arm',[-.65,1.32,0],[.19,.55,.2],fur);
- sphere(dummy,'Right arm',[.65,1.32,0],[.19,.55,.2],fur);
- sphere(dummy,'Left hand',[-.68,.78,-.02],[.2,.18,.2],skin);
- sphere(dummy,'Right hand',[.68,.78,-.02],[.2,.18,.2],skin);
- sphere(dummy,'Left leg',[-.22,.18,0],[.22,.48,.24],fur);
- sphere(dummy,'Right leg',[.22,.18,0],[.22,.48,.24],fur);
- // Anatomical overlay, deliberately simplified and educational
- const anatomy=new THREE.Group(); anatomy.name='anatomy';dummy.add(anatomy);dummy.userData.anatomy=anatomy;
- const ribMat=bone.clone();ribMat.transparent=true;ribMat.opacity=.9;
- // spine
- for(let y=.83;y<1.83;y+=.13)sphere(anatomy,'spine',[0,y,.16],[.07,.07,.07],bone,false);
- // ribs as curved-looking paired ellipsoids
- for(let i=0;i<5;i++){let y=1.25+i*.105, w=.29-i*.025;
-  const l=sphere(anatomy,'left rib',[-w*.55,y,.13],[w,.045,.045],bone,false);l.rotation.z=-.22;
-  const r=sphere(anatomy,'right rib',[w*.55,y,.13],[w,.045,.045],bone,false);r.rotation.z=.22;
+ const fur=mat(0x4b5058),furLight=mat(0x68717a),skin=mat(0x292d33),muzzle=mat(0x343a40),eye=mat(0xffd86b,.25),black=mat(0x080b10);
+ // Rounded gorilla silhouette: broad shoulders, heavy chest, long arms and compact legs.
+ const head=sphere(dummy,'Head',[0,2.02,0],[.43,.43,.39],fur);
+ sphere(head,'Brow',[0,.10,-.30],[.34,.16,.15],furLight,false);
+ sphere(head,'Muzzle',[0,-.12,-.34],[.25,.18,.15],muzzle,false);
+ sphere(head,'Nose',[0,-.055,-.475],[.105,.065,.035],black,false);
+ for(const x of [-.17,.17]){
+  sphere(head,'Eye socket',[x,.045,-.325],[.105,.10,.055],skin,false);
+  sphere(head,'Eye',[x,.05,-.372],[.045,.052,.025],eye,false);
+  sphere(head,'Pupil',[x,.05,-.394],[.021,.03,.012],black,false);
+  sphere(head,'Ear',[x*2.05,-.02,-.015],[.105,.14,.09],furLight,false);
  }
- // Neck / cervical spine, visible when anatomy is enabled
- for(let y=1.78;y<=2.02;y+=.06)sphere(anatomy,'Cervical vertebra',[0,y,.13],[.065,.045,.065],bone,false);
- sphere(anatomy,'Neck tissue',[0,1.91,.02],[.17,.16,.13],red,false);
- sphere(anatomy,'Heart',[-.09,1.35,-.02],[.12,.17,.12],red,false);
- sphere(anatomy,'Left lung',[-.22,1.4,-.01],[.13,.25,.11],pink,false);
- sphere(anatomy,'Right lung',[.18,1.4,-.01],[.13,.25,.11],pink,false);
- sphere(anatomy,'Stomach',[.12,1.02,-.02],[.17,.15,.12],organ,false);
- for(let i=0;i<4;i++){const s=sphere(anatomy,'Intestine',[Math.sin(i*1.5)*.1,.82-i*.025,-.01],[.13,.055,.09],pink,false);s.rotation.z=i*.5}
+ // Strong neck and torso mass
+ sphere(dummy,'Neck',[0,1.70,.015],[.27,.27,.27],fur);
+ sphere(dummy,'Torso',[0,1.22,0],[.62,.68,.39],fur);
+ sphere(dummy,'Chest',[0,1.40,-.08],[.52,.37,.34],furLight,false);
+ sphere(dummy,'Pelvis',[0,.62,0],[.40,.29,.31],fur);
+ // Long gorilla arms with rounded shoulder / forearm / hand forms
+ for(const side of [-1,1]){
+  const label=side<0?'Left':'Right';
+  sphere(dummy,label+' shoulder',[side*.51,1.48,0],[.30,.34,.31],fur);
+  sphere(dummy,label+' arm',[side*.78,1.13,-.005],[.24,.55,.25],fur);
+  sphere(dummy,label+' forearm',[side*.91,.72,-.025],[.22,.39,.23],furLight);
+  sphere(dummy,label+' hand',[side*.94,.39,-.07],[.24,.18,.23],skin);
+  sphere(dummy,label+' thumb',[side*.76,.39,-.22],[.09,.15,.10],skin,false);
+  sphere(dummy,label+' thigh',[side*.23,.34,.01],[.24,.36,.26],fur);
+  sphere(dummy,label+' foot',[side*.23,.075,-.12],[.20,.11,.30],skin);
+ }
+ // Anatomical overlay, educational and simplified
+ const anatomy=new THREE.Group(); anatomy.name='anatomy';dummy.add(anatomy);dummy.userData.anatomy=anatomy;
+ for(let y=.78;y<1.83;y+=.12)sphere(anatomy,'spine',[0,y,.22],[.075,.07,.07],bone,false);
+ for(let i=0;i<6;i++){let y=1.18+i*.105,w=.34-i*.025;
+  const l=sphere(anatomy,'left rib',[-w*.52,y,.16],[w,.045,.05],bone,false);l.rotation.z=-.22;
+  const r=sphere(anatomy,'right rib',[w*.52,y,.16],[w,.045,.05],bone,false);r.rotation.z=.22;
+ }
+ for(let y=1.78;y<=2.02;y+=.06)sphere(anatomy,'Cervical vertebra',[0,y,.16],[.065,.045,.065],bone,false);
+ sphere(anatomy,'Heart',[-.10,1.32,-.015],[.13,.17,.12],red,false);
+ sphere(anatomy,'Left lung',[-.24,1.38,.015],[.15,.25,.12],pink,false);
+ sphere(anatomy,'Right lung',[.20,1.38,.015],[.15,.25,.12],pink,false);
+ sphere(anatomy,'Stomach',[.12,1.02,.015],[.17,.15,.12],organ,false);
+ for(let i=0;i<4;i++){const q=sphere(anatomy,'Intestine',[Math.sin(i*1.5)*.1,.82-i*.025,.015],[.13,.055,.09],pink,false);q.rotation.z=i*.5}
  anatomy.visible=anatomyVisible;
 }
 buildDummy();
-function resetDummy(){dummy.position.set(0,0,-2);for(const p of parts){p.userData.detached=false;p.userData.velocity.set(0,0,0);if(p.parent!==dummy){p.removeFromParent();dummy.add(p)}p.position.copy(p.userData.home);p.quaternion.identity();p.scale.set(p.name==='Head'?.38:.2,p.name==='Head'?.38:.2,.2);p.visible=true;} dummy.userData.anatomy.visible=anatomyVisible;setStatus('Dummy reset');}
+function resetDummy(){dummy.position.set(0,0,-2);for(const p of parts){p.userData.detached=false;p.userData.velocity.set(0,0,0);if(p.parent!==dummy){p.removeFromParent();dummy.add(p)}p.position.copy(p.userData.home);p.quaternion.identity();p.scale.copy(p.userData.homeScale);p.visible=true;} dummy.userData.anatomy.visible=anatomyVisible;setStatus('Dummy reset');}
 function setStatus(s){document.getElementById('status').textContent=s}
 document.getElementById('spawn').onclick=()=>{resetDummy();playSfx('reset');setStatus('New test dummy spawned')};
 document.getElementById('reset').onclick=()=>{resetDummy();playSfx('reset')};
@@ -133,11 +145,33 @@ for(let i=0;i<2;i++){const c=renderer.xr.getController(i);scene.add(c);controlle
 function controllerWorld(c){const v=new THREE.Vector3();c.getWorldPosition(v);return v}
 function grabNearest(c){const pos=controllerWorld(c);let best=null,dist=.65;for(const p of parts){if(!p.userData.detach)continue;const q=new THREE.Vector3();p.getWorldPosition(q);const d=q.distanceTo(pos);if(d<dist){dist=d;best=p}}if(best){playSfx('grab');c.userData.held=best;if(!best.userData.detached)detachPart(best);setStatus('Holding '+best.name)}}
 function releaseHand(c){const p=c.userData.held;if(p){const v=new THREE.Vector3();c.getWorldDirection(v);p.userData.velocity.copy(v.multiplyScalar(-1.4));c.userData.held=null;setStatus('Released part')}}
-function updateVR(dt){for(const c of controllers){const pos=controllerWorld(c);const prev=c.userData.prev;if(c.userData.held){const p=c.userData.held;p.position.lerp(pos,.65);p.userData.velocity.set(0,0,0)}else if(c.userData.pressed&&prev.lengthSq()>0){const delta=pos.clone().sub(prev);playerVel.addScaledVector(delta,-7.5);playerVel.clampLength(0,5)}prev.copy(pos)}}
+function updateVR(dt){
+ for(const c of controllers){
+  const pos=controllerWorld(c),prev=c.userData.prev;
+  if(c.userData.held){const p=c.userData.held;p.position.lerp(pos,.65);p.userData.velocity.set(0,0,0)}
+  else if(prev.lengthSq()>0){
+   const delta=pos.clone().sub(prev);
+   // A virtual palm can push only while it is planted near a solid lab surface.
+   const nearFloor=pos.y<.62;
+   const nearWall=Math.abs(pos.x)>14.45||Math.abs(pos.z)>9.45;
+   if((nearFloor||nearWall)&&delta.length()>0.001){
+    const push=new THREE.Vector3(-delta.x,0,-delta.z);
+    if(nearWall){if(Math.abs(pos.x)>14.45)push.x=-delta.x;if(Math.abs(pos.z)>9.45)push.z=-delta.z;}
+    playerVel.addScaledVector(push,10.5);
+    playerVel.clampLength(0,7.5);
+   }
+  }
+  prev.copy(pos);
+ }
+}
 function animate(){const dt=Math.min(clock.getDelta(),.04);
  if(!renderer.xr.isPresenting){const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const move=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);if(move.lengthSq())move.normalize().multiplyScalar(4*dt);camera.position.add(move);camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);}
  else updateVR(dt);
- if(renderer.xr.isPresenting){playerVel.y-=9.8*dt;const p=renderer.xr.getCamera(new THREE.Camera()).position;/* XR camera is tracked; locomotion offset applied below */if(playerVel.length()>0.02){const rig=renderer.xr.getCamera(camera);rig.position.addScaledVector(playerVel,dt);if(rig.position.y<1.1){rig.position.y=1.1;playerVel.y=0;}playerVel.multiplyScalar(Math.pow(.12,dt));}}
+ if(renderer.xr.isPresenting){
+  camera.position.addScaledVector(playerVel,dt);
+  camera.position.y=1.65;
+  playerVel.multiplyScalar(Math.pow(.10,dt));
+ }
  for(const p of parts){if(p.userData.detached&&!p.parent?.isObject3D===false){p.userData.velocity.y-=5.5*dt;p.position.addScaledVector(p.userData.velocity,dt);if(p.position.y<.16){if(p.userData.velocity.length()>.7)playSfx('drop');p.position.y=.16;p.userData.velocity.y=Math.abs(p.userData.velocity.y)*.28;p.userData.velocity.x*=.8;p.userData.velocity.z*=.8;}p.userData.velocity.multiplyScalar(Math.pow(.7,dt));}}
  for(let i=bloodDrops.length-1;i>=0;i--){const d=bloodDrops[i];d.userData.life-=dt;d.position.addScaledVector(d.userData.v,dt);d.userData.v.y-=1.8*dt;d.scale.multiplyScalar(1-dt*.45);if(d.userData.life<=0||d.position.y<.04){scene.remove(d);d.geometry.dispose();d.material.dispose();bloodDrops.splice(i,1);}}
  renderer.render(scene,camera);
