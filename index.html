@@ -14,6 +14,9 @@ button:active{background:#28617c}
 #help{position:fixed;z-index:5;bottom:12px;left:12px;max-width:330px;line-height:1.4;font-size:12px}
 #status{color:#a8eaff}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#a5f4ff;transform:translate(-50%,-50%);z-index:4;pointer-events:none}
+
+#goreFlash{position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 38%,rgba(95,0,12,.18) 62%,rgba(150,0,18,.82) 100%);mix-blend-mode:multiply;transition:opacity .08s}
+#goreFlash.active{opacity:1}
 </style>
 </head>
 <body>
@@ -28,7 +31,7 @@ button:active{background:#28617c}
 <b>VR:</b> Enter VR, hold grip near a body part to grab/pull. For Gorilla-style locomotion, plant either controller against the floor or a wall and push your hand backward; alternate hands to build speed.<br>
 <b>NOTE:</b> Stylized anatomy sandbox. Multiplayer room-code connection is a basic experimental foundation.
 </div>
-<div id="cross"></div>
+<div id="cross"></div><div id="goreFlash"></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
@@ -134,12 +137,39 @@ let yaw=0,pitch=0,mouseDown=false,lastX=0,lastY=0;renderer.domElement.addEventLi
 const playerVel=new THREE.Vector3();const ray=new THREE.Raycaster();let selected=null;
 renderer.domElement.addEventListener('pointerdown',e=>{if(renderer.xr.isPresenting)return;ray.setFromCamera(new THREE.Vector2((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1),camera);const hits=ray.intersectObjects(parts,true).filter(h=>h.object.userData.part&&h.object.userData.detach);if(hits.length){selected=hits[0].object;setStatus('Grabbed '+selected.name)}});
 addEventListener('pointerup',()=>{if(selected){detachPart(selected);selected=null}});
-const bloodDrops=[];
-function spawnBlood(position){
- const drop=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),new THREE.MeshBasicMaterial({color:0x9f1428}));
- drop.position.copy(position);drop.userData.life=1.1;drop.userData.v=new THREE.Vector3((Math.random()-.5)*.35,-.3-Math.random()*.5,(Math.random()-.5)*.35);scene.add(drop);bloodDrops.push(drop);
+// Stylized 3D impact effects: meat-like chunks, droplets, floor puddles and screen flash.
+const bloodDrops=[], goreChunks=[], bloodPuddles=[];
+const goreFlash=document.getElementById('goreFlash');
+let goreFlashTimer=0;
+const meatMaterial=new THREE.MeshStandardMaterial({color:0x4b0711,roughness:.92,metalness:.18});
+const dropletMaterial=new THREE.MeshStandardMaterial({color:0x9f1024,roughness:.42,metalness:.08});
+const puddleMaterial=new THREE.MeshStandardMaterial({color:0x39030b,roughness:.88,metalness:.04,transparent:true,opacity:.94,depthWrite:false});
+function addBloodPuddle(position,size){
+ const mesh=new THREE.Mesh(new THREE.CircleGeometry(size,18),puddleMaterial.clone());
+ mesh.rotation.x=-Math.PI/2;mesh.position.set(position.x,.012+Math.random()*.003,position.z);
+ mesh.scale.set(1,.55+Math.random()*.45,1);scene.add(mesh);bloodPuddles.push(mesh);
+ if(bloodPuddles.length>70){const old=bloodPuddles.shift();scene.remove(old);old.geometry.dispose();old.material.dispose();}
 }
-function detachPart(p){if(!p||p.userData.detached)return;playSfx('detach');playSfx('bone');p.updateWorldMatrix(true,false);const world=new THREE.Vector3();p.getWorldPosition(world);p.removeFromParent();scene.add(p);p.position.copy(world);p.userData.detached=true;p.userData.velocity.set((Math.random()-.5)*1.2,1.4,(Math.random()-.5)*1.2);spawnBlood(world.clone().add(new THREE.Vector3(0,.08,0)));spawnBlood(world.clone());setStatus(p.name+' detached');}
+function triggerGoreBurst(position){
+ goreFlash.classList.add('active');goreFlashTimer=.22;
+ for(let i=0;i<15;i++){
+  const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(.075+Math.random()*.075,1),meatMaterial);
+  mesh.scale.set(.7+Math.random()*.9,.55+Math.random()*1.1,.65+Math.random()*.9);
+  mesh.position.copy(position).add(new THREE.Vector3((Math.random()-.5)*.22,(Math.random()-.5)*.18,(Math.random()-.5)*.22));
+  mesh.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);scene.add(mesh);
+  goreChunks.push({mesh,velocity:new THREE.Vector3((Math.random()-.5)*4,1.2+Math.random()*3,(Math.random()-.5)*4),spin:new THREE.Vector3(Math.random()*8,Math.random()*8,Math.random()*8),life:5});
+ }
+ for(let i=0;i<40;i++){
+  const drop=new THREE.Mesh(new THREE.SphereGeometry(.018+Math.random()*.025,8,6),dropletMaterial);
+  drop.position.copy(position);drop.userData.life=1.5+Math.random()*1.2;
+  drop.userData.v=new THREE.Vector3((Math.random()-.5)*5,1+Math.random()*4,(Math.random()-.5)*5);
+  scene.add(drop);bloodDrops.push(drop);
+ }
+ setStatus('Impact effects triggered');
+}
+window.triggerGoreBurst=triggerGoreBurst; // Call this from monster-catch or enemy-hit gameplay events.
+
+function detachPart(p){if(!p||p.userData.detached)return;playSfx('detach');playSfx('bone');p.updateWorldMatrix(true,false);const world=new THREE.Vector3();p.getWorldPosition(world);p.removeFromParent();scene.add(p);p.position.copy(world);p.userData.detached=true;p.userData.velocity.set((Math.random()-.5)*1.2,1.4,(Math.random()-.5)*1.2);triggerGoreBurst(world.clone().add(new THREE.Vector3(0,.08,0)));setStatus(p.name+' detached');}
 const controllers=[];const grips=[];
 for(let i=0;i<2;i++){const c=renderer.xr.getController(i);scene.add(c);controllers.push(c);const g=renderer.xr.getControllerGrip(i);scene.add(g);grips.push(g);const hand=new THREE.Mesh(new THREE.SphereGeometry(.095,14,12),cyan);c.add(hand);c.userData.held=null;c.userData.prev=new THREE.Vector3();c.userData.pressed=false;c.addEventListener('squeezestart',()=>{c.userData.pressed=true;grabNearest(c)});c.addEventListener('squeezeend',()=>{c.userData.pressed=false;releaseHand(c)});}
 function controllerWorld(c){const v=new THREE.Vector3();c.getWorldPosition(v);return v}
@@ -173,7 +203,16 @@ function animate(){const dt=Math.min(clock.getDelta(),.04);
   playerVel.multiplyScalar(Math.pow(.10,dt));
  }
  for(const p of parts){if(p.userData.detached&&!p.parent?.isObject3D===false){p.userData.velocity.y-=5.5*dt;p.position.addScaledVector(p.userData.velocity,dt);if(p.position.y<.16){if(p.userData.velocity.length()>.7)playSfx('drop');p.position.y=.16;p.userData.velocity.y=Math.abs(p.userData.velocity.y)*.28;p.userData.velocity.x*=.8;p.userData.velocity.z*=.8;}p.userData.velocity.multiplyScalar(Math.pow(.7,dt));}}
- for(let i=bloodDrops.length-1;i>=0;i--){const d=bloodDrops[i];d.userData.life-=dt;d.position.addScaledVector(d.userData.v,dt);d.userData.v.y-=1.8*dt;d.scale.multiplyScalar(1-dt*.45);if(d.userData.life<=0||d.position.y<.04){scene.remove(d);d.geometry.dispose();d.material.dispose();bloodDrops.splice(i,1);}}
+ goreFlashTimer=Math.max(0,goreFlashTimer-dt);if(goreFlashTimer===0)goreFlash.classList.remove('active');
+ for(let i=goreChunks.length-1;i>=0;i--){const c=goreChunks[i];c.life-=dt;c.velocity.y-=7.5*dt;c.mesh.position.addScaledVector(c.velocity,dt);c.mesh.rotation.x+=c.spin.x*dt;c.mesh.rotation.y+=c.spin.y*dt;c.mesh.rotation.z+=c.spin.z*dt;
+  if(c.mesh.position.y<.09){c.mesh.position.y=.09;if(c.velocity.y<-.45){c.velocity.y=Math.abs(c.velocity.y)*.32;c.velocity.x*=.72;c.velocity.z*=.72;}else c.velocity.y=0;}
+  c.velocity.multiplyScalar(Math.pow(.78,dt));
+  if(c.life<=0){addBloodPuddle(c.mesh.position,.18+Math.random()*.2);scene.remove(c.mesh);c.mesh.geometry.dispose();goreChunks.splice(i,1);}
+ }
+ for(let i=bloodDrops.length-1;i>=0;i--){const d=bloodDrops[i];d.userData.life-=dt;d.position.addScaledVector(d.userData.v,dt);d.userData.v.y-=9.2*dt;d.userData.v.multiplyScalar(Math.pow(.985,dt));
+  if(d.position.y<.035){addBloodPuddle(d.position,.045+Math.random()*.09);scene.remove(d);d.geometry.dispose();bloodDrops.splice(i,1);continue;}
+  if(d.userData.life<=0){scene.remove(d);d.geometry.dispose();bloodDrops.splice(i,1);}
+ }
  renderer.render(scene,camera);
 }
 renderer.setAnimationLoop(animate);
